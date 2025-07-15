@@ -1,0 +1,7 @@
+<RCC>
+    <qresource prefix="/">
+        <file>images/err-hex.svg</file>
+        <file>images/info-hex.svg</file>
+        <file>images/warn-hex.svg</file>
+    </qresource>
+</RCC>
