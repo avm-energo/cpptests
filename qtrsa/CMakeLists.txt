@@ -27,3 +27,7 @@ include(qtrsa)
 add_executable(${PROJECT_NAME} main.cpp)
 
 target_link_libraries(${PROJECT_NAME} PUBLIC Qt6::Core OpenSSL::SSL avm-qtrsa)
+
+if(SYSTEM_NAME STREQUAL "windows")
+  include(windeploy)
+endif()
