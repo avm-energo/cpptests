@@ -55,20 +55,45 @@ int main(int argc, char *argv[])
 Keys generateKeyPair()
 {
     EVP_PKEY *pkey;
+    Keys keys;
     pkey = EVP_RSA_gen(2048);
-    FILE *fp;
-    fp = fopen(g_pubkeyfilename, "wb");
-    PEM_write_PUBKEY(fp, pkey);
-    fclose(fp);
-    fp = fopen(g_privkeyfilename, "wb");
-    PEM_write_PrivateKey(fp, pkey, NULL, NULL, 0, NULL, NULL);
-    fclose(fp);
-    QFile pubf(g_pubkeyfilename);
-    QFile privf(g_privkeyfilename);
-    pubf.open(QIODevice::ReadOnly);
-    privf.open(QIODevice::ReadOnly);
-    Keys keys = { pubf.readAll(), privf.readAll() };
-    return keys;
+    try
+    {
+        BIO *bio = BIO_new(BIO_s_mem());
+        if (!bio)
+            throw "Cannot create BIO";
+        if (!PEM_write_bio_PrivateKey(bio, pkey, NULL, NULL, 0, NULL, NULL))
+            throw "Error while writing BIO";
+        int pem_pkey_size = BIO_pending(bio);
+        char *pem_pkey = (char *)calloc((pem_pkey_size) + 1, 1);
+        BIO_read(bio, pem_pkey, pem_pkey_size);
+        keys.privKey = QByteArray(pem_pkey, pem_pkey_size);
+        BIO_free_all(bio);
+        OPENSSL_free(pem_pkey);
+        bio = BIO_new(BIO_s_mem());
+        if (!bio)
+            throw "Cannot create BIO";
+        if (!PEM_write_bio_PUBKEY(bio, pkey))
+            throw "Error while writing BIO";
+        pem_pkey_size = BIO_pending(bio);
+        pem_pkey = (char *)calloc((pem_pkey_size) + 1, 1);
+        BIO_read(bio, pem_pkey, pem_pkey_size);
+        keys.pubKey = QByteArray(pem_pkey, pem_pkey_size);
+        BIO_free_all(bio);
+        OPENSSL_free(pem_pkey);
+        EVP_PKEY_free(pkey);
+        return keys;
+    }
+    catch (const QString &msg)
+    {
+        qDebug() << msg;
+        return Keys();
+    }
+    catch (...)
+    {
+        qDebug() << "Unknown exception";
+        return Keys();
+    }
 }
 
 QByteArray encode(const QString &source, QByteArray &pubKey)
