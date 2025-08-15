@@ -1,0 +1,237 @@
+#include <openssl/core_names.h>
+#include <openssl/decoder.h>
+#include <openssl/evp.h>
+#include <openssl/pem.h>
+
+#include <QFile>
+#include <QtDebug>
+#include <qrsaencryption.h>
+
+constexpr auto g_pubkeyfilename = "key.pub";
+constexpr auto g_privkeyfilename = "key.priv";
+
+struct Keys
+{
+    QByteArray pubKey;
+    QByteArray privKey;
+};
+
+Keys generateKeyPair();
+QString encodeOld(const QString &source, const QByteArray &pubKey);
+QString decodeOld(const QString &encoded, const QByteArray &privKey);
+QByteArray encode(const QString &source, QByteArray &pubKey);
+QString decode(const QByteArray &encoded, const QByteArray &privKey);
+EVP_PKEY *get_key(OSSL_LIB_CTX *libctx, const char *propq, const QByteArray &key, int publickey);
+void set_optional_params(OSSL_PARAM *p, const char *propq);
+
+int main(int argc, char *argv[])
+{
+    QRSAEncryption e(QRSAEncryption::Rsa::RSA_1024);
+    QByteArray pubKey, privKey;
+    e.generatePairKey(pubKey, privKey);
+    QFile file("/home/anton/temp/HM/pubKey");
+    if (file.open(QIODevice::ReadOnly))
+    {
+        // pubKey = file.readAll();
+        QByteArray ba = e.encode("Admin", pubKey);
+        QByteArray dec = e.decode(ba, privKey);
+        qDebug() << pubKey.toHex() << "\n" << privKey.toHex() << "\n" << ba << "\n" << dec;
+    }
+
+    qDebug() << "-------------";
+
+    Keys keys = generateKeyPair();
+    QByteArray encoded = encode("Admin", keys.pubKey);
+    QString decoded = decode(encoded, keys.privKey);
+    qDebug() << keys.pubKey << "\n" << keys.privKey << "\n";
+    qDebug() << encoded << "\n" << decoded;
+    QFile outfile("encoded");
+    outfile.open(QIODevice::WriteOnly);
+    outfile.write(encoded.toBase64());
+    outfile.close();
+    return 0;
+}
+
+Keys generateKeyPair()
+{
+    EVP_PKEY *pkey;
+    pkey = EVP_RSA_gen(2048);
+    FILE *fp;
+    fp = fopen(g_pubkeyfilename, "wb");
+    PEM_write_PUBKEY(fp, pkey);
+    fclose(fp);
+    fp = fopen(g_privkeyfilename, "wb");
+    PEM_write_PrivateKey(fp, pkey, NULL, NULL, 0, NULL, NULL);
+    fclose(fp);
+    QFile pubf(g_pubkeyfilename);
+    QFile privf(g_privkeyfilename);
+    pubf.open(QIODevice::ReadOnly);
+    privf.open(QIODevice::ReadOnly);
+    Keys keys = { pubf.readAll(), privf.readAll() };
+    return keys;
+}
+
+QByteArray encode(const QString &source, QByteArray &pubKey)
+{
+    const char *propq = NULL;
+    EVP_PKEY_CTX *ctx = NULL;
+    EVP_PKEY *pub_key = NULL;
+    OSSL_PARAM params[5];
+    OSSL_LIB_CTX *libctx = NULL;
+    unsigned char *encoded = NULL;
+    size_t encsize = 0;
+    QByteArray sourceba = source.toLocal8Bit();
+    size_t size = sourceba.size();
+    const char *sourcebac = sourceba.constData();
+    const unsigned char *sourcebacc = reinterpret_cast<const unsigned char *>(sourcebac);
+
+    /* Get public key */
+    try
+    {
+        pub_key = get_key(libctx, propq, pubKey, true);
+        if (pub_key == NULL)
+            throw "Get public key failed";
+        ctx = EVP_PKEY_CTX_new_from_pkey(libctx, pub_key, propq);
+        if (ctx == NULL)
+            throw "EVP_PKEY_CTX_new_from_pkey() failed";
+        set_optional_params(params, propq);
+        /* If no optional parameters are required then NULL can be passed */
+        if (EVP_PKEY_encrypt_init_ex(ctx, params) <= 0)
+            throw "EVP_PKEY_encrypt_init_ex() failed";
+        ;
+        /* Calculate the size required to hold the encrypted data */
+        if (EVP_PKEY_encrypt(ctx, NULL, &encsize, sourcebacc, size) <= 0)
+            throw "EVP_PKEY_encrypt() failed";
+        encoded = static_cast<unsigned char *>(OPENSSL_zalloc(encsize));
+        if (encoded == NULL)
+            throw "Malloc failed";
+        if (EVP_PKEY_encrypt(ctx, encoded, &encsize, sourcebacc, size) <= 0)
+            throw "EVP_PKEY_encrypt() failed";
+
+        QByteArray ba(reinterpret_cast<char *>(encoded), encsize);
+
+        OPENSSL_free(encoded);
+        EVP_PKEY_free(pub_key);
+        EVP_PKEY_CTX_free(ctx);
+
+        return ba;
+    }
+    catch (const QString &msg)
+    {
+        qDebug() << msg;
+        OPENSSL_free(encoded);
+        EVP_PKEY_free(pub_key);
+        EVP_PKEY_CTX_free(ctx);
+        return QByteArray();
+    }
+    catch (...)
+    {
+        qDebug() << "some strange exception";
+        return QByteArray();
+    }
+}
+
+EVP_PKEY *get_key(OSSL_LIB_CTX *libctx, const char *propq, const QByteArray &key, int publickey)
+{
+    OSSL_DECODER_CTX *dctx = NULL;
+    EVP_PKEY *pkey = NULL;
+    int selection;
+    const unsigned char *data;
+    size_t data_len;
+    const char *keyc = key.constData();
+
+    selection = (publickey) ? EVP_PKEY_PUBLIC_KEY : EVP_PKEY_KEYPAIR;
+    data = reinterpret_cast<const unsigned char *>(keyc);
+    data_len = key.size();
+
+    dctx = OSSL_DECODER_CTX_new_for_pkey(&pkey, "PEM", NULL, "RSA", selection, libctx, propq);
+    (void)OSSL_DECODER_from_data(dctx, &data, &data_len);
+    OSSL_DECODER_CTX_free(dctx);
+    return pkey;
+}
+
+void set_optional_params(OSSL_PARAM *p, const char *propq)
+{
+    static unsigned char label[] = "label";
+
+    /* "pkcs1" is used by default if the padding mode is not set */
+    *p++ = OSSL_PARAM_construct_utf8_string(OSSL_ASYM_CIPHER_PARAM_PAD_MODE, OSSL_PKEY_RSA_PAD_MODE_PKCSV15, 0);
+    /* No oaep_label is used if this is not set */
+    *p++ = OSSL_PARAM_construct_octet_string(OSSL_ASYM_CIPHER_PARAM_OAEP_LABEL, label, sizeof(label));
+    /* "SHA1" is used if this is not set */
+    *p++ = OSSL_PARAM_construct_utf8_string(OSSL_ASYM_CIPHER_PARAM_OAEP_DIGEST, "SHA256", 0);
+    /*
+     * If a non default property query needs to be specified when fetching the
+     * OAEP digest then it needs to be specified here.
+     */
+    if (propq != NULL)
+        *p++ = OSSL_PARAM_construct_utf8_string(OSSL_ASYM_CIPHER_PARAM_OAEP_DIGEST_PROPS, (char *)propq, 0);
+
+    /*
+     * OSSL_ASYM_CIPHER_PARAM_MGF1_DIGEST and
+     * OSSL_ASYM_CIPHER_PARAM_MGF1_DIGEST_PROPS can also be optionally added
+     * here if the MGF1 digest differs from the OAEP digest.
+     */
+
+    *p = OSSL_PARAM_construct_end();
+}
+
+QString decode(const QByteArray &encoded, const QByteArray &privKey)
+{
+    int ret = 0;
+    const char *propq = NULL;
+    EVP_PKEY_CTX *ctx = NULL;
+    EVP_PKEY *priv_key = NULL;
+    OSSL_PARAM params[5];
+    OSSL_LIB_CTX *libctx = NULL;
+    unsigned char *decoded = NULL;
+    size_t decsize = 0;
+    QByteArray sourceba = encoded;
+    size_t size = sourceba.size();
+    const char *sourcebac = sourceba.constData();
+    const unsigned char *sourcebacc = reinterpret_cast<const unsigned char *>(sourcebac);
+
+    try
+    {
+        /* Get private key */
+        priv_key = get_key(libctx, propq, privKey, false);
+        if (priv_key == NULL)
+            throw "Get private key failed";
+        ctx = EVP_PKEY_CTX_new_from_pkey(libctx, priv_key, propq);
+        if (ctx == NULL)
+            throw "EVP_PKEY_CTX_new_from_pkey() failed";
+        /* The parameters used for encryption must also be used for decryption */
+        set_optional_params(params, propq);
+        /* If no optional parameters are required then NULL can be passed */
+        if (EVP_PKEY_decrypt_init_ex(ctx, params) <= 0)
+            throw "EVP_PKEY_decrypt_init_ex() failed";
+        /* Calculate the size required to hold the decrypted data */
+        if (EVP_PKEY_decrypt(ctx, NULL, &decsize, sourcebacc, size) <= 0)
+            throw "EVP_PKEY_decrypt() failed";
+        decoded = static_cast<unsigned char *>(OPENSSL_zalloc(decsize));
+        if (decoded == NULL)
+            throw "Malloc failed";
+        if (EVP_PKEY_decrypt(ctx, decoded, &decsize, sourcebacc, size) <= 0)
+            throw "EVP_PKEY_decrypt() failed";
+
+        QString decodedstr = QString(reinterpret_cast<char *>(decoded));
+        OPENSSL_free(decoded);
+        EVP_PKEY_free(priv_key);
+        EVP_PKEY_CTX_free(ctx);
+
+        return decodedstr;
+    }
+    catch (const QString &msg)
+    {
+        qDebug() << msg;
+        OPENSSL_free(decoded);
+        EVP_PKEY_free(priv_key);
+        EVP_PKEY_CTX_free(ctx);
+        return QString();
+    }
+    catch (...)
+    {
+        qDebug() << "some strange exception";
+        return QString();
+    }
+}
