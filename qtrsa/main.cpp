@@ -178,25 +178,14 @@ EVP_PKEY *get_key(OSSL_LIB_CTX *libctx, const char *propq, const QByteArray &key
 void set_optional_params(OSSL_PARAM *p, const char *propq)
 {
     static unsigned char label[] = "label";
+    char padMode[] = OSSL_PKEY_RSA_PAD_MODE_PKCSV15;
+    char digest[] = "SHA256";
 
-    /* "pkcs1" is used by default if the padding mode is not set */
-    *p++ = OSSL_PARAM_construct_utf8_string(OSSL_ASYM_CIPHER_PARAM_PAD_MODE, OSSL_PKEY_RSA_PAD_MODE_PKCSV15, 0);
-    /* No oaep_label is used if this is not set */
+    *p++ = OSSL_PARAM_construct_utf8_string(OSSL_ASYM_CIPHER_PARAM_PAD_MODE, padMode, 0);
     *p++ = OSSL_PARAM_construct_octet_string(OSSL_ASYM_CIPHER_PARAM_OAEP_LABEL, label, sizeof(label));
-    /* "SHA1" is used if this is not set */
-    *p++ = OSSL_PARAM_construct_utf8_string(OSSL_ASYM_CIPHER_PARAM_OAEP_DIGEST, "SHA256", 0);
-    /*
-     * If a non default property query needs to be specified when fetching the
-     * OAEP digest then it needs to be specified here.
-     */
+    *p++ = OSSL_PARAM_construct_utf8_string(OSSL_ASYM_CIPHER_PARAM_OAEP_DIGEST, digest, 0);
     if (propq != NULL)
         *p++ = OSSL_PARAM_construct_utf8_string(OSSL_ASYM_CIPHER_PARAM_OAEP_DIGEST_PROPS, (char *)propq, 0);
-
-    /*
-     * OSSL_ASYM_CIPHER_PARAM_MGF1_DIGEST and
-     * OSSL_ASYM_CIPHER_PARAM_MGF1_DIGEST_PROPS can also be optionally added
-     * here if the MGF1 digest differs from the OAEP digest.
-     */
 
     *p = OSSL_PARAM_construct_end();
 }
