@@ -41,10 +41,26 @@ int main(int argc, char *argv[])
     qDebug() << "-------------";
 
     Keys keys = generateKeyPair();
+    // QFile pubKeyfile("pubKey");
+    // pubKeyfile.open(QIODevice::WriteOnly);
+    // pubKeyfile.write(keys.pubKey);
+    // pubKeyfile.close();
+    // QFile privKeyfile("privKey");
+    // privKeyfile.open(QIODevice::WriteOnly);
+    // privKeyfile.write(keys.privKey);
+    // privKeyfile.close();
+    QFile fp("pubKeyExt");
+    fp.open(QIODevice::ReadOnly);
+    keys.pubKey = fp.readAll();
+    fp.close();
+    QFile fp2("privKeyExt");
+    fp2.open(QIODevice::ReadOnly);
+    keys.privKey = fp2.readAll();
+    fp2.close();
     QByteArray encoded = encode("Admin", keys.pubKey);
     QString decoded = decode(encoded, keys.privKey);
-    qDebug() << keys.pubKey << "\n" << keys.privKey << "\n";
-    qDebug() << encoded << "\n" << decoded;
+    qDebug() << "PubKey: " << keys.pubKey << "\nPrivKey: " << keys.privKey;
+    qDebug() << "Encoded: " << encoded.toHex() << "\nDecoded: " << decoded;
     QFile outfile("encoded");
     outfile.open(QIODevice::WriteOnly);
     outfile.write(encoded.toBase64());
@@ -84,7 +100,7 @@ Keys generateKeyPair()
         EVP_PKEY_free(pkey);
         return keys;
     }
-    catch (const QString &msg)
+    catch (const char *msg)
     {
         qDebug() << msg;
         return Keys();
@@ -105,7 +121,7 @@ QByteArray encode(const QString &source, QByteArray &pubKey)
     OSSL_LIB_CTX *libctx = NULL;
     unsigned char *encoded = NULL;
     size_t encsize = 0;
-    QByteArray sourceba = source.toLocal8Bit();
+    QByteArray sourceba = source.toUtf8();
     size_t size = sourceba.size();
     const char *sourcebac = sourceba.constData();
     const unsigned char *sourcebacc = reinterpret_cast<const unsigned char *>(sourcebac);
@@ -116,12 +132,20 @@ QByteArray encode(const QString &source, QByteArray &pubKey)
         pub_key = get_key(libctx, propq, pubKey, true);
         if (pub_key == NULL)
             throw "Get public key failed";
+        // FILE *fp;
+        // fp = fopen(g_pubkeyfilename, "wb");
+        // PEM_write_PUBKEY(fp, pub_key);
+        // fclose(fp);
+        // fp = fopen(g_privkeyfilename, "wb");
+        // PEM_write_PrivateKey(fp, pub_key, NULL, NULL, 0, NULL, NULL);
+        // fclose(fp);
         ctx = EVP_PKEY_CTX_new_from_pkey(libctx, pub_key, propq);
         if (ctx == NULL)
             throw "EVP_PKEY_CTX_new_from_pkey() failed";
         set_optional_params(params, propq);
         /* If no optional parameters are required then NULL can be passed */
-        if (EVP_PKEY_encrypt_init_ex(ctx, params) <= 0)
+        int ret = EVP_PKEY_encrypt_init_ex(ctx, params);
+        if (ret <= 0)
             throw "EVP_PKEY_encrypt_init_ex() failed";
         ;
         /* Calculate the size required to hold the encrypted data */
@@ -141,7 +165,7 @@ QByteArray encode(const QString &source, QByteArray &pubKey)
 
         return ba;
     }
-    catch (const QString &msg)
+    catch (const char *msg)
     {
         qDebug() << msg;
         OPENSSL_free(encoded);
@@ -177,13 +201,14 @@ EVP_PKEY *get_key(OSSL_LIB_CTX *libctx, const char *propq, const QByteArray &key
 
 void set_optional_params(OSSL_PARAM *p, const char *propq)
 {
-    static unsigned char label[] = "label";
-    char padMode[] = OSSL_PKEY_RSA_PAD_MODE_PKCSV15;
-    char digest[] = "SHA256";
+    // static unsigned char label[] = "label";
+    // const char *padMode = OSSL_PKEY_RSA_PAD_MODE_PKCSV15;
+    // char digest[] = "SHA256";
 
-    *p++ = OSSL_PARAM_construct_utf8_string(OSSL_ASYM_CIPHER_PARAM_PAD_MODE, padMode, 0);
-    *p++ = OSSL_PARAM_construct_octet_string(OSSL_ASYM_CIPHER_PARAM_OAEP_LABEL, label, sizeof(label));
-    *p++ = OSSL_PARAM_construct_utf8_string(OSSL_ASYM_CIPHER_PARAM_OAEP_DIGEST, digest, 0);
+    *p++ = OSSL_PARAM_construct_utf8_string(
+        OSSL_ASYM_CIPHER_PARAM_PAD_MODE, (char *)(OSSL_PKEY_RSA_PAD_MODE_PKCSV15), 0);
+    // *p++ = OSSL_PARAM_construct_octet_string(OSSL_ASYM_CIPHER_PARAM_OAEP_LABEL, label, sizeof(label));
+    *p++ = OSSL_PARAM_construct_utf8_string(OSSL_ASYM_CIPHER_PARAM_OAEP_DIGEST, (char *)("SHA256"), 0);
     if (propq != NULL)
         *p++ = OSSL_PARAM_construct_utf8_string(OSSL_ASYM_CIPHER_PARAM_OAEP_DIGEST_PROPS, (char *)propq, 0);
 
@@ -217,7 +242,7 @@ QString decode(const QByteArray &encoded, const QByteArray &privKey)
         /* The parameters used for encryption must also be used for decryption */
         set_optional_params(params, propq);
         /* If no optional parameters are required then NULL can be passed */
-        if (EVP_PKEY_decrypt_init_ex(ctx, params) <= 0)
+        if (EVP_PKEY_decrypt_init_ex(ctx, NULL) <= 0)
             throw "EVP_PKEY_decrypt_init_ex() failed";
         /* Calculate the size required to hold the decrypted data */
         if (EVP_PKEY_decrypt(ctx, NULL, &decsize, sourcebacc, size) <= 0)
@@ -235,7 +260,7 @@ QString decode(const QByteArray &encoded, const QByteArray &privKey)
 
         return decodedstr;
     }
-    catch (const QString &msg)
+    catch (const char *msg)
     {
         qDebug() << msg;
         OPENSSL_free(decoded);

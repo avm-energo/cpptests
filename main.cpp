@@ -6,11 +6,10 @@
 #include <QHostAddress>
 #include <QProcess>
 #include <QRegularExpression>
+#include <QTimeZone>
 #include <QVariant>
 #include <QtDebug>
 #include <cstdint>
-#include <iostream>
-#include <variant>
 
 void resize(QList<float> &list, int size)
 {
@@ -84,7 +83,7 @@ int main(int argc, char *argv[])
     // get timezone
 
     QDateTime datetime = QDateTime::currentDateTime();
-    datetime.setTimeSpec(Qt::LocalTime);
+    datetime.setTimeZone(QTimeZone::LocalTime);
     qDebug() << "Current timezone is: " << datetime.offsetFromUtc();
 
     // exit(0);
