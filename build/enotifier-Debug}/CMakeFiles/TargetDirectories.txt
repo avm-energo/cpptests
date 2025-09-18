@@ -1,3 +1,0 @@
-/home/anton/repos/cpptests/build/enotifier-Debug}/CMakeFiles/enotifier-demo.dir
-/home/anton/repos/cpptests/build/enotifier-Debug}/CMakeFiles/edit_cache.dir
-/home/anton/repos/cpptests/build/enotifier-Debug}/CMakeFiles/rebuild_cache.dir
