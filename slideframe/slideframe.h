@@ -13,8 +13,6 @@
 #include <QMap>
 #include <QVBoxLayout>
 
-namespace SA
-{
 enum MessageTypes
 {
     ERROR,
@@ -27,13 +25,15 @@ class SlideFrame : public QFrame
 public:
     explicit SlideFrame(QWidget *parent = nullptr);
 
+    static SlideFrame *instance();
+    static void setInstance(QWidget *parent = nullptr);
     void initParentWidgetInFrameAnimation();
     void addMessage(int msgType, const QString &msg);
     void startAnimate(QWidget *w);
 
-    static void error(const QString &msg);
-    static void warning(const QString &msg);
-    static void information(const QString &msg);
+    void error(const QString &msg);
+    void warning(const QString &msg);
+    void information(const QString &msg);
 
     static SlideFrame *frame(QWidget *parent);
 
@@ -45,4 +45,3 @@ private:
     int m_msgCount;
     int m_lastHeight;
 };
-}

@@ -9,8 +9,6 @@
 
 #include "slideanimator.h"
 
-namespace SA
-{
 class Animation : public QObject
 {
     Q_OBJECT
@@ -33,4 +31,3 @@ private:
     SlideAnimator *m_animator;
     QWidget *m_widget;
 };
-}

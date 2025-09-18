@@ -11,39 +11,24 @@
 #include <QPropertyAnimation>
 #include <QWidget>
 
-using namespace SA;
-
 SlideAnimator::SlideAnimator(QWidget *_widgetForSlide)
     : AbstractAnimator(_widgetForSlide)
-    , m_direction(SA::FromLeftToRight)
     , m_isFixBackground(true)
     , m_isFixStartSize(false)
-    , m_animation(new QPropertyAnimation(_widgetForSlide, "maximumWidth"))
+    , m_animation(new QPropertyAnimation(_widgetForSlide, "maximumHeight"))
     , m_decorator(new SlideForegroundDecorator(_widgetForSlide))
 {
     Q_ASSERT(_widgetForSlide);
 
     _widgetForSlide->installEventFilter(this);
-
     m_animation->setDuration(1500);
-
     m_decorator->hide();
 
     //
     // Синхронизируем изменение минимальных границ с максимальными
     //
     connect(m_animation, &QPropertyAnimation::valueChanged,
-        [=]
-        {
-            if (isWidth())
-            {
-                widgetForSlide()->setMinimumWidth(widgetForSlide()->maximumWidth());
-            }
-            else
-            {
-                widgetForSlide()->setMinimumHeight(widgetForSlide()->maximumHeight());
-            }
-        });
+        [=] { widgetForSlide()->setMinimumHeight(widgetForSlide()->maximumHeight()); });
 
     //
     // Корректировки размера по завершению
@@ -56,29 +41,14 @@ SlideAnimator::SlideAnimator(QWidget *_widgetForSlide)
         });
 }
 
-void SlideAnimator::setAnimationDirection(SA::AnimationDirection _direction)
-{
-    if (m_direction != _direction)
-    {
-        m_direction = _direction;
-        m_animation->setPropertyName(isWidth() ? "maximumWidth" : "maximumHeight");
-    }
-}
-
 void SlideAnimator::setFixBackground(bool _fix)
 {
-    if (m_isFixBackground != _fix)
-    {
-        m_isFixBackground = _fix;
-    }
+    m_isFixBackground = _fix;
 }
 
 void SlideAnimator::setFixStartSize(bool _fix)
 {
-    if (m_isFixStartSize != _fix)
-    {
-        m_isFixStartSize = _fix;
-    }
+    m_isFixStartSize = _fix;
 }
 
 int SlideAnimator::animationDuration() const
@@ -116,14 +86,7 @@ void SlideAnimator::slideIn()
     //
     // Определим размер неизменяемой стороны выкатываемого виджета
     //
-    if (isWidth())
-    {
-        widgetForSlide()->setMaximumWidth(0);
-    }
-    else
-    {
-        widgetForSlide()->setMaximumHeight(0);
-    }
+    widgetForSlide()->setMaximumHeight(0);
     widgetForSlide()->show();
     const QSize currentSize = widgetForSlide()->size();
 
@@ -176,8 +139,8 @@ void SlideAnimator::slideIn()
         //
         m_animation->setEasingCurve(QEasingCurve::OutQuart);
         m_animation->setDirection(QPropertyAnimation::Forward);
-        m_animation->setStartValue(isWidth() ? widgetForSlide()->width() : widgetForSlide()->height());
-        m_animation->setEndValue(isWidth() ? finalSize.width() : finalSize.height());
+        m_animation->setStartValue(widgetForSlide()->height());
+        m_animation->setEndValue(finalSize.height());
         m_animation->start();
     }
 }
@@ -213,14 +176,7 @@ void SlideAnimator::slideOut()
     // Определяем результирующий размер
     //
     QSize finalSize = widgetForSlide()->size();
-    if (isWidth())
-    {
-        finalSize.setWidth(0);
-    }
-    else
-    {
-        finalSize.setHeight(0);
-    }
+    finalSize.setHeight(0);
 
     //
     // Сформируем изображение выкатываемого виджета
@@ -256,8 +212,8 @@ void SlideAnimator::slideOut()
         //
         m_animation->setEasingCurve(QEasingCurve::InQuart);
         m_animation->setDirection(QPropertyAnimation::Forward);
-        m_animation->setStartValue(isWidth() ? widgetForSlide()->width() : widgetForSlide()->height());
-        m_animation->setEndValue(isWidth() ? finalSize.width() : finalSize.height());
+        m_animation->setStartValue(widgetForSlide()->height());
+        m_animation->setEndValue(finalSize.height());
         m_animation->start();
         connect(m_animation, &QPropertyAnimation::finished, this, &SlideAnimator::animationFinished);
     }
@@ -267,64 +223,22 @@ bool SlideAnimator::eventFilter(QObject *_object, QEvent *_event)
 {
     if (_object == widgetForSlide() && _event->type() == QEvent::Resize && m_decorator->isVisible())
     {
-        switch (m_direction)
-        {
-        case SA::FromLeftToRight:
-        {
-            m_decorator->move(widgetForSlide()->width() - m_decorator->width(), 0);
-            break;
-        }
-
-        case SA::FromTopToBottom:
-        {
-            m_decorator->move(0, widgetForSlide()->height() - m_decorator->height());
-            break;
-        }
-
-        case SA::FromRightToLeft:
-        case SA::FromBottomToTop:
-        {
-            //
-            // Ничего не делает, позиционирование в точке (0, 0) делает всю работу
-            //
-            break;
-        }
-
-        default:
-            Q_ASSERT_X(0, Q_FUNC_INFO, "Not setted animation direction");
-        }
+        //
+        // Ничего не делает, позиционирование в точке (0, 0) делает всю работу
+        //
     }
 
     return QObject::eventFilter(_object, _event);
 }
 
-bool SlideAnimator::isWidth() const
-{
-    return m_direction == SA::FromLeftToRight || m_direction == SA::FromRightToLeft;
-}
-
 void SlideAnimator::fixSize(const QSize &_sourceSize, QSize &_targetSize) const
 {
-    if (isWidth())
-    {
-        _targetSize.setWidth(_sourceSize.width());
-    }
-    else
-    {
-        _targetSize.setHeight(_sourceSize.height());
-    }
+    _targetSize.setHeight(_sourceSize.height());
 }
 
 void SlideAnimator::fixSizeOfWidgetForSlide(const QSize &_sourceSize) const
 {
-    if (isWidth())
-    {
-        widgetForSlide()->setFixedWidth(_sourceSize.width());
-    }
-    else
-    {
-        widgetForSlide()->setFixedHeight(_sourceSize.height());
-    }
+    widgetForSlide()->setFixedHeight(_sourceSize.height());
 }
 
 QWidget *SlideAnimator::widgetForSlide() const

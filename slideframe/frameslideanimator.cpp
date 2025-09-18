@@ -17,14 +17,11 @@
 
 #include "frameslideanimator.h"
 
-#include "frameslidedecorator.h"
+// #include "frameslidedecorator.h"
 
 #include <QEvent>
 #include <QPropertyAnimation>
 #include <QWidget>
-
-using namespace SA;
-using SA::FrameSlideDecorator;
 
 FrameSlideAnimator::FrameSlideAnimator(QWidget *_widgetForSlide)
     : AbstractAnimator(_widgetForSlide)
@@ -61,14 +58,6 @@ void FrameSlideAnimator::init()
 
     // m_decorator->hide();
     m_widget->hide();
-}
-
-void FrameSlideAnimator::setApplicationSide(SA::ApplicationSide _side)
-{
-    if (m_side != _side)
-    {
-        m_side = _side;
-    }
 }
 
 void FrameSlideAnimator::setDecorateBackground(bool _decorate)
@@ -121,40 +110,9 @@ void FrameSlideAnimator::slideIn()
     //
     QSize finalSize = m_widget->size();
     QPoint startPosition, finalPosition;
-    switch (m_side)
-    {
-    case SA::LeftSide:
-    {
-        finalSize.setHeight(topWidget->height());
-        startPosition = QPoint(-finalSize.width(), 0);
-        finalPosition = QPoint(0, 0);
-        break;
-    }
-
-    case SA::TopSide:
-    {
-        finalSize.setWidth(topWidget->width());
-        startPosition = QPoint(0, -finalSize.height());
-        finalPosition = QPoint(0, 0);
-        break;
-    }
-
-    case SA::RightSide:
-    {
-        finalSize.setHeight(topWidget->height());
-        startPosition = QPoint(topWidget->width(), 0);
-        finalPosition = QPoint(topWidget->width() - finalSize.width(), 0);
-        break;
-    }
-
-    case SA::BottomSide:
-    {
-        finalSize.setWidth(topWidget->width());
-        startPosition = QPoint(0, topWidget->height());
-        finalPosition = QPoint(0, topWidget->height() - finalSize.height());
-        break;
-    }
-    }
+    finalSize.setWidth(topWidget->width());
+    startPosition = QPoint(0, topWidget->height());
+    finalPosition = QPoint(0, topWidget->height() - finalSize.height());
 
     //
     // Позиционируем декоратор
@@ -253,36 +211,8 @@ void FrameSlideAnimator::slideOut()
         const QSize finalSize = m_widget->size();
         QPoint startPosition;
         QPoint finalPosition;
-        switch (m_side)
-        {
-        case SA::LeftSide:
-        {
-            startPosition = QPoint(0, 0);
-            finalPosition = QPoint(-finalSize.width(), 0);
-            break;
-        }
-
-        case SA::TopSide:
-        {
-            startPosition = QPoint(0, 0);
-            finalPosition = QPoint(0, -finalSize.height());
-            break;
-        }
-
-        case SA::RightSide:
-        {
-            startPosition = QPoint(topWidget->width() - finalSize.width(), 0);
-            finalPosition = QPoint(topWidget->width(), 0);
-            break;
-        }
-
-        case SA::BottomSide:
-        {
-            startPosition = QPoint(0, topWidget->height() - finalSize.height());
-            finalPosition = QPoint(0, topWidget->height());
-            break;
-        }
-        }
+        startPosition = QPoint(0, topWidget->height() - finalSize.height());
+        finalPosition = QPoint(0, topWidget->height());
 
         //
         // Анимируем закатывание виджета

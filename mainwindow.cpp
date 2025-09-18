@@ -51,7 +51,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent)
     etw->addTab(new QWidget, "^");
     mainLayout->addWidget(etw);
 
-    SA::SlideFrame::frame(this);
+    SlideFrame::setInstance(this);
     // SA::SlideFrame *notify = SA::SlideFrame::frame(this);
     // mainLayout->addWidget(notify);
     // notify->raise();
@@ -118,8 +118,8 @@ void MainWindow::showNotify()
 
 void MainWindow::showMessage()
 {
-    SA::SlideFrame::error("Simple error template");
-    // QTimer::singleShot(1500, this, [=] { SA::SlideFrame::warning("Simple warning message"); });
+    SlideFrame::instance()->error("Simple error template");
+    QTimer::singleShot(1500, this, [=] { SlideFrame::instance()->warning("Simple warning message"); });
     // QTimer::singleShot(1500, this, [=] { SA::SlideFrame::information("Simple information message"); });
 }
 

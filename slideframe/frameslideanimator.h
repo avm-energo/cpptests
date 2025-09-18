@@ -1,12 +1,9 @@
 #pragma once
 
 #include "abstractanimator.h"
-#include "sa.h"
 
 class QPropertyAnimation;
 
-namespace SA
-{
 class FrameSlideDecorator;
 class FrameSlideAnimator : public AbstractAnimator
 {
@@ -15,7 +12,6 @@ class FrameSlideAnimator : public AbstractAnimator
 public:
     explicit FrameSlideAnimator(QWidget *_widgetForSlide);
     void init();
-    void setApplicationSide(ApplicationSide _side);
     void setDecorateBackground(bool _decorate);
     int animationDuration() const;
     void animateForward();
@@ -30,9 +26,7 @@ private:
     QWidget *m_widget;
 
 private:
-    ApplicationSide m_side;
     bool m_decorateBackground;
     // FrameSlideDecorator *m_decorator = nullptr;
     QPropertyAnimation *m_animation = nullptr;
 };
-}

@@ -12,13 +12,10 @@
 #include <QTimer>
 #include <QToolButton>
 
-using namespace SA;
-
 FrameAnimation::FrameAnimation(QWidget *parent)
 {
     m_widget = parent;
     m_animator = new FrameSlideAnimator(parent);
-    m_animator->setApplicationSide(SA::BottomSide);
     m_animator->setDecorateBackground(true);
     connect(m_animator, &FrameSlideAnimator::animationFinished, this, &FrameAnimation::finished);
 }

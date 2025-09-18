@@ -10,9 +10,6 @@
 #include <QTimeLine>
 #include <QWidget>
 
-namespace SA
-{
-
 /**
  * \brief Класс перекрывающий передний план выкатываемого виджета
  * \note Делается это для того, чтобы скрыть деформации компоновщика, при изменении размера виджета
@@ -34,4 +31,3 @@ protected:
 private:
     QPixmap m_foreground;
 };
-}

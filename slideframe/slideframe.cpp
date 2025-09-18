@@ -14,16 +14,14 @@
 #include <QTimer>
 #include <QToolButton>
 
-using namespace SA;
-
-SlideFrame *SA::SlideFrame::s_frame = nullptr;
+SlideFrame *SlideFrame::s_frame = nullptr;
 
 SlideFrame::SlideFrame(QWidget *parent) : QFrame(parent)
 {
     m_msgCount = 0;
     m_frameAnimation = new FrameAnimation(this);
-    // setStyleSheet("background-color: white;");
-    // setFrameShape(QFrame::NoFrame);
+    setStyleSheet("background-color: white;");
+    setFrameShape(QFrame::NoFrame);
     m_layout = new QVBoxLayout(this);
     QLabel *message = new QLabel("msg", this);
     m_layout->addWidget(message);
@@ -37,6 +35,22 @@ SlideFrame::SlideFrame(QWidget *parent) : QFrame(parent)
     hide();
 }
 
+SlideFrame *SlideFrame::instance()
+{
+    if (s_frame == nullptr)
+        s_frame = new SlideFrame;
+    return s_frame;
+}
+
+void SlideFrame::setInstance(QWidget *parent)
+{
+    if (parent != nullptr)
+    {
+        if (s_frame == nullptr)
+            s_frame = new SlideFrame(parent);
+    }
+}
+
 void SlideFrame::initParentWidgetInFrameAnimation()
 {
     m_frameAnimation->init();
@@ -45,37 +59,37 @@ void SlideFrame::initParentWidgetInFrameAnimation()
 void SlideFrame::addMessage(int msgType, const QString &msg)
 {
     // if (m_msgCount == 0)
-    m_frameAnimation->slideIn();
-    QTimer::singleShot(5000, this, [=] { m_frameAnimation->slideOut(); });
+    // m_frameAnimation->slideIn();
+    // QTimer::singleShot(5000, this, [=] { m_frameAnimation->slideOut(); });
 
-    /*    QWidget *messageWidget = new QWidget(this);
-        QLabel *message = new QLabel(msg, messageWidget);
-        message->setProperty("index", m_msgCount++);
-        message->setStyleSheet("background-color: #232323; color: white;");
-        message->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
-        message->setWordWrap(true);
-        QToolButton *typeIcon = new QToolButton(messageWidget);
-        if (msgType == MessageTypes::ERROR)
-            typeIcon->setIcon(QIcon(":/images/err-hex.svg"));
-        else if (msgType == MessageTypes::INFORMATION)
-            typeIcon->setIcon(QIcon(":/images/info-hex.svg"));
-        else if (msgType == MessageTypes::WARNING)
-            typeIcon->setIcon(QIcon(":/images/warn-hex.svg"));
-        QToolButton *close = new QToolButton(messageWidget);
-        close->setIcon(QIcon(":/close.png"));
+    QWidget *messageWidget = new QWidget(this);
+    QLabel *message = new QLabel(msg, messageWidget);
+    message->setProperty("index", m_msgCount++);
+    message->setStyleSheet("background-color: #232323; color: white;");
+    message->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+    message->setWordWrap(true);
+    QToolButton *typeIcon = new QToolButton(messageWidget);
+    if (msgType == MessageTypes::ERROR)
+        typeIcon->setIcon(QIcon(":/images/err-hex.svg"));
+    else if (msgType == MessageTypes::INFORMATION)
+        typeIcon->setIcon(QIcon(":/images/info-hex.svg"));
+    else if (msgType == MessageTypes::WARNING)
+        typeIcon->setIcon(QIcon(":/images/warn-hex.svg"));
+    QToolButton *close = new QToolButton(messageWidget);
+    close->setIcon(QIcon(":/close.png"));
 
-        QHBoxLayout *layout = new QHBoxLayout(messageWidget);
-        layout->addWidget(typeIcon);
-        layout->addWidget(message);
-        layout->addWidget(close);
-        messageWidget->setLayout(layout);
-        m_layout->addWidget(messageWidget);
-        update(); */
+    QHBoxLayout *layout = new QHBoxLayout(messageWidget);
+    layout->addWidget(typeIcon);
+    layout->addWidget(message);
+    layout->addWidget(close);
+    messageWidget->setLayout(layout);
+    m_layout->addWidget(messageWidget);
+    update();
 
-    // Animation *animation = new Animation(messageWidget);
-    // animation->slideIn();
-    // QTimer::singleShot(5000, message, [=] { animation->slideOut(); });
-    // startAnimate(this);
+    Animation *animation = new Animation(messageWidget);
+    animation->slideIn();
+    QTimer::singleShot(5000, message, [=] { animation->slideOut(); });
+    startAnimate(this);
 
     // QObject::connect(close, &QToolButton::clicked, this, [&] { animation->slideOut(); });
     // QObject::connect(animation, &Animation::finished, this,
@@ -118,30 +132,15 @@ void SlideFrame::startAnimate(QWidget *w)
 
 void SlideFrame::error(const QString &msg)
 {
-    if (s_frame != nullptr)
-        s_frame->addMessage(ERROR, msg);
+    addMessage(ERROR, msg);
 }
 
 void SlideFrame::warning(const QString &msg)
 {
-    if (s_frame != nullptr)
-        s_frame->addMessage(WARNING, msg);
+    addMessage(WARNING, msg);
 }
 
 void SlideFrame::information(const QString &msg)
 {
-    if (s_frame != nullptr)
-        s_frame->addMessage(INFORMATION, msg);
-}
-
-SlideFrame *SlideFrame::frame(QWidget *parent)
-{
-    if (parent != nullptr)
-    {
-        if (s_frame != nullptr)
-            return s_frame;
-        s_frame = new SlideFrame(parent);
-        return s_frame;
-    }
-    return nullptr;
+    addMessage(INFORMATION, msg);
 }

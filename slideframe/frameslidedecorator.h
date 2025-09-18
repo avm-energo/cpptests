@@ -7,8 +7,6 @@
 /**
  * Widgets Animation Framework
  */
-namespace SA
-{
 /**
  * @brief Класс декорирующий анимацию выкатывания
  */
@@ -89,6 +87,5 @@ private:
      */
     QColor m_decorationColor;
 };
-}
 
 #endif // FrameSlideDecorator_H
