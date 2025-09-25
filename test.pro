@@ -50,8 +50,7 @@ HEADERS += \
     slideframe/frameslidedecorator.h \
     slideframe/slideanimator.h \
     slideframe/slideforegrounddecorator.h \
-    slideframe/abstractanimator.h \
-    slideframe/sa.h
+    slideframe/abstractanimator.h
 
 
 QT += widgets

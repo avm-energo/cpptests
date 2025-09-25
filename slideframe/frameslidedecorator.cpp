@@ -18,8 +18,6 @@
 
 #include <QPainter>
 
-using SA::FrameSlideDecorator;
-
 FrameSlideDecorator::FrameSlideDecorator(QWidget *_parent) : QWidget(_parent)
 {
     resize(maximumSize());

@@ -9,17 +9,12 @@
 
 #include <QObject>
 
-namespace SA
-{
-
 class AbstractAnimator : public QObject
 {
     Q_OBJECT
 
 public:
-    explicit AbstractAnimator(QObject *_parent = 0) : QObject(_parent)
-    {
-    }
+    explicit AbstractAnimator(QObject *_parent = 0) : QObject(_parent) { }
 
     virtual int animationDuration() const = 0;
     virtual void animateForward() = 0;
@@ -61,4 +56,3 @@ private:
     // Направление последней анимации
     bool m_isAnimationForward = true;
 };
-} // namespace SA

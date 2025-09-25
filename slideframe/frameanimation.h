@@ -9,8 +9,6 @@
 
 #include "slideframe/frameslideanimator.h"
 
-namespace SA
-{
 class FrameAnimation : public QObject
 {
     Q_OBJECT
@@ -27,4 +25,3 @@ private:
     FrameSlideAnimator *m_animator;
     QWidget *m_widget;
 };
-}

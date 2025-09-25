@@ -9,11 +9,7 @@
 
 #include <QPainter>
 
-using namespace SA;
-
-SlideForegroundDecorator::SlideForegroundDecorator(QWidget *_parent) : QWidget(_parent)
-{
-}
+SlideForegroundDecorator::SlideForegroundDecorator(QWidget *_parent) : QWidget(_parent) { }
 
 void SlideForegroundDecorator::grabParent(const QSize &_size)
 {

@@ -14,8 +14,6 @@
 #include <QTimer>
 #include <QToolButton>
 
-using namespace SA;
-
 Animation::Animation(QWidget *parent)
 {
     m_widget = parent;
@@ -25,19 +23,16 @@ Animation::Animation(QWidget *parent)
 
 int Animation::slideIn(bool _fixBackground, bool _fixStartSize)
 {
-    const bool IN = true;
-    return slide(_fixBackground, _fixStartSize, IN);
+    return slide(_fixBackground, _fixStartSize, true);
 }
 
 int Animation::slideOut(bool _fixBackground, bool _fixStartSize)
 {
-    const bool OUT = false;
-    return slide(_fixBackground, _fixStartSize, OUT);
+    return slide(_fixBackground, _fixStartSize, false);
 }
 
 int Animation::slide(bool _fixBackground, bool _fixStartSize, bool _in)
 {
-    m_animator->setAnimationDirection(FromBottomToTop);
     m_animator->setFixBackground(_fixBackground);
     m_animator->setFixStartSize(_fixStartSize);
 
