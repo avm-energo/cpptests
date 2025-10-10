@@ -1,6 +1,6 @@
 #pragma once
 #include <QMainWindow>
-
+#include <QStandardItemModel>
 class MainWindow : public QMainWindow
 {
     Q_OBJECT
@@ -11,4 +11,7 @@ signals:
 
 private slots:
     void setTEWithNewHeaders();
+
+private:
+    QStandardItemModel *m_model;
 };

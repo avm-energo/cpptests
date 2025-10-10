@@ -1,5 +1,7 @@
 #include "mailgetter.h"
 
+#include <QChar>
+#include <QRegularExpression>
 #include <QtDebug>
 
 MailGetter::MailGetter(const QString &mailServer, const QString &username, const QString &password, QObject *parent)
@@ -9,98 +11,182 @@ MailGetter::MailGetter(const QString &mailServer, const QString &username, const
     , m_password(password)
 {
     curl_global_init(CURL_GLOBAL_DEFAULT);
+}
+
+MailGetter::~MailGetter()
+{
+    curl_global_cleanup();
+}
+
+size_t MailGetter::curlCallback(char *contents, size_t size, size_t nmemb, void *userdata)
+{
+    size_t realsize = nmemb;
+    struct Memory *mem = (struct Memory *)userdata;
+
+    char *ptr = reinterpret_cast<char *>(realloc(mem->response, mem->size + realsize + 1));
+    if (!ptr)
+        return 0; /* out of memory */
+
+    mem->response = ptr;
+    memcpy(&(mem->response[mem->size]), contents, realsize);
+    mem->size += realsize;
+    mem->response[mem->size] = 0;
+
+    return realsize;
+}
+
+int MailGetter::getMsgCountInInbox(QStringList &messageIds)
+{
+    QByteArray ba = getResponseFromPop3(LIST); // MsgCount
+    QString resp = ba;
+    QStringList sl = resp.split("\r\n");
+    sl.removeAll("");
+    for (const QString &str : sl)
+    {
+        QRegularExpression regexp("\\d+");
+        QRegularExpressionMatch match = regexp.match(str);
+        if (match.hasMatch())
+            messageIds.append(match.captured(0));
+    }
+    return sl.size();
+}
+
+const QString MailGetter::getMsgHeader(int msgNum)
+{
+    QByteArray ba = getResponseFromPop3(TOP, { QString::number(msgNum), "1" }); // get the first string (header)
+    qDebug() << msgNum << " msg header: " << ba;
+    return ba;
+}
+
+QByteArray MailGetter::getResponseFromPop3(Pop3Commands command, QStringList arg)
+{
+    const QMap<Pop3Commands, QString> commMap
+        = { { LIST, "LIST" }, { DELE, "DELE" }, { RETR, "RETR" }, { STAT, "STAT" }, { QUIT, "QUIT" }, { NOOP, "NOOP" },
+              { RSET, "RSET" }, { TOP, "TOP" }, { USER, "USER" }, { PASS, "PASS" }, { APOP, "APOP" } };
+    CURL *curl;
+    CURLcode res = CURLE_OK;
+    QByteArray ba;
+
     m_curl = curl_easy_init();
+    m_chunk = { 0 };
+    curl = curl_easy_init();
+    if (curl)
+    {
+        /* Set username and password */
+        curl_easy_setopt(curl, CURLOPT_USERNAME, m_userName.toStdString().c_str());
+        curl_easy_setopt(curl, CURLOPT_PASSWORD, m_password.toStdString().c_str());
+
+        std::string url = "pop3://" + m_mailServer.toStdString();
+        curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
+        curl_easy_setopt(curl, CURLOPT_VERBOSE, "1");
+        curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, &MailGetter::curlCallback);
+        /* we pass our 'chunk' struct to the callback function */
+        curl_easy_setopt(curl, CURLOPT_WRITEDATA, (void *)&m_chunk);
+        /* Force PLAIN authentication */
+        curl_easy_setopt(curl, CURLOPT_LOGIN_OPTIONS, "AUTH=PLAIN");
+        /* Set the command */
+        QString pop3Command = commMap[command];
+        while (!arg.isEmpty())
+            pop3Command += " " + arg.takeFirst();
+        curl_easy_setopt(curl, CURLOPT_CUSTOMREQUEST, pop3Command.toStdString().c_str());
+
+        /* Perform the list */
+        res = curl_easy_perform(curl);
+
+        /* Check for errors */
+        if (res != CURLE_OK)
+            qDebug() << "curl_easy_perform() failed: " << curl_easy_strerror(res);
+
+        ba = QByteArray(m_chunk.response, m_chunk.size);
+        qDebug() << ba;
+        free(m_chunk.response);
+        /* Always cleanup */
+        curl_easy_cleanup(curl);
+    }
+    return ba;
 }
 
-size_t MailGetter::curlCallback(void *contents, size_t size, size_t nmemb, void *userp)
+QString MailGetter::getFormattedMatchFromString(const QString &regexp, const QString &string)
 {
-    ((std::string *)userp)->append((char *)contents, size * nmemb);
-    return size * nmemb;
+    QString out;
+    QRegularExpression re = QRegularExpression(regexp + "(\n|.)*"); // all from regexp to the end
+    QRegularExpressionMatch match = re.match(string);
+    if (match.hasMatch())
+    {
+        QString str = match.captured(0);
+        QStringList sl = match.captured(0).split("\r\n");
+        if (sl.size() > 0)
+        {
+            QString tmps = sl.takeFirst();
+            tmps.remove(regexp);
+            out += tmps;
+            tmps.clear();
+            while (!sl.isEmpty())
+            {
+                tmps = sl.takeFirst();
+                if (!(tmps.startsWith(QChar::Space) || tmps.startsWith("\t")))
+                    return out;
+                out += tmps;
+            }
+        }
+    }
+    return out;
 }
 
-QList<MailGetter::EMail> MailGetter::getMails()
+QStringList MailGetter::getNormalFromUtf8Base64String(QString &stringToParse)
 {
-    QList<EMail> emails;
-    if (!m_curl)
+    QStringList outsl;
+    int firstUtf8Position = stringToParse.indexOf("=?UTF-8?");
+    while (firstUtf8Position != -1)
     {
-        qDebug() << "Failed to init curl\n";
-        return emails;
-    }
-    std::string url = "imaps://" + m_mailServer.toStdString() + "/" + m_userName.toStdString();
-    curl_easy_setopt(m_curl, CURLOPT_USERNAME, m_userName.toStdString().c_str());
-    curl_easy_setopt(m_curl, CURLOPT_PASSWORD, m_password.toStdString().c_str());
-    curl_easy_setopt(m_curl, CURLOPT_URL, url.c_str());
-    curl_easy_setopt(m_curl, CURLOPT_USE_SSL, CURLUSESSL_ALL);
-    curl_easy_setopt(m_curl, CURLOPT_SSL_VERIFYPEER, 0L);
-    curl_easy_setopt(m_curl, CURLOPT_SSL_VERIFYHOST, 0L);
-    curl_easy_setopt(m_curl, CURLOPT_CUSTOMREQUEST, "SEARCH ALL");
-
-    std::string searchResponse;
-    curl_easy_setopt(m_curl, CURLOPT_WRITEFUNCTION, &MailGetter::curlCallback);
-    curl_easy_setopt(m_curl, CURLOPT_WRITEDATA, &searchResponse);
-
-    CURLcode res = curl_easy_perform(m_curl);
-    if (res != CURLE_OK)
-    {
-        qDebug() << "Search failed: " << curl_easy_strerror(res) << "\n";
-        return emails;
-    }
-
-    // Parse SEARCH response to get message sequence numbers
-    std::vector<std::string> msgNums;
-    size_t pos = searchResponse.find("* SEARCH");
-    if (pos == std::string::npos)
-    {
-        qDebug() << "No messages found\n";
-        return emails;
-    }
-    pos += 8; // length of "* SEARCH"
-    while (pos < searchResponse.size())
-    {
-        while (pos < searchResponse.size()
-            && (searchResponse[pos] == ' ' || searchResponse[pos] == '\r' || searchResponse[pos] == '\n'))
-            ++pos;
-        if (pos >= searchResponse.size() || !isdigit(searchResponse[pos]))
-            break;
-        size_t start = pos;
-        while (pos < searchResponse.size() && isdigit(searchResponse[pos]))
-            ++pos;
-        msgNums.push_back(searchResponse.substr(start, pos - start));
-    }
-
-    // For each message number, fetch header and body
-    for (const auto &msgNum : msgNums)
-    {
-        EMail email;
-        // Fetch header
-        std::string headerUrl = url + "/;MAILINDEX=" + msgNum;
-        curl_easy_setopt(m_curl, CURLOPT_URL, headerUrl.c_str());
-        curl_easy_setopt(m_curl, CURLOPT_CUSTOMREQUEST, ("FETCH " + msgNum + " BODY[HEADER]").c_str());
-
-        std::string headerData;
-        curl_easy_setopt(m_curl, CURLOPT_WRITEDATA, &headerData);
-        res = curl_easy_perform(m_curl);
-        if (res != CURLE_OK)
+        int lastUtf8Position = stringToParse.indexOf("?=");
+        if (lastUtf8Position != -1)
         {
-            qDebug() << "Fetch header failed: " << curl_easy_strerror(res) << "\n";
-            continue;
+            firstUtf8Position += 8; // remove prefix
+            QString tmps = stringToParse.mid(firstUtf8Position, lastUtf8Position - firstUtf8Position);
+            if (tmps.startsWith("B?"))
+            {
+                tmps.remove(0, 2); // remove Base64 identifier
+                QByteArray ba = tmps.toUtf8();
+                tmps = QString::fromUtf8(QByteArray::fromBase64Encoding(ba).decoded);
+                outsl.append(tmps);
+            }
+            stringToParse.remove(0, lastUtf8Position + 2); // without lastutf8 itself
+            firstUtf8Position = stringToParse.indexOf("=?UTF-8?");
         }
-        email.header = QString::fromStdString(headerData);
-
-        // Fetch body
-        curl_easy_setopt(m_curl, CURLOPT_CUSTOMREQUEST, ("FETCH " + msgNum + " BODY[TEXT]").c_str());
-        std::string bodyData;
-        curl_easy_setopt(m_curl, CURLOPT_WRITEDATA, &bodyData);
-        res = curl_easy_perform(m_curl);
-        if (res != CURLE_OK)
-        {
-            qDebug() << "Fetch body failed: " << curl_easy_strerror(res) << "\n";
-            continue;
-        }
-        email.body = QString::fromStdString(bodyData);
-
-        emails.push_back(email);
     }
+    if (!stringToParse.isEmpty())
+    {
+        stringToParse = stringToParse.simplified();
+        outsl.append(stringToParse);
+    }
+    return outsl;
+}
 
-    return emails;
+QList<MailGetter::EMail> MailGetter::listBoxes()
+{
+    QList<MailGetter::EMail> list;
+
+    QStringList ids;
+    QString from, cc;
+    int msgCount = getMsgCountInInbox(ids);
+    qDebug() << "Message count: " << msgCount;
+    for (const QString &id : ids)
+    {
+        MailGetter::EMail mail;
+        QString header = getMsgHeader(id.toInt());
+        QRegularExpression regexp("Received:.*[172.16.31.\\d+]");
+        QRegularExpressionMatch match = regexp.match(header);
+        if (match.hasMatch()) // it's not a spam
+        {
+            from = getFormattedMatchFromString("From: ", header);
+            cc = getFormattedMatchFromString("Cc: ", header);
+            mail.subject = getFormattedMatchFromString("Subject: ", header);
+            // parse from and cc to prevent utf-8 base-64 coding
+            mail.from = getNormalFromUtf8Base64String(from);
+            mail.cc = getNormalFromUtf8Base64String(cc);
+            list.append(mail);
+        }
+    }
+    return list;
 }
