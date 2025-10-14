@@ -24,6 +24,8 @@ public:
 
     struct EMail
     {
+        QString id;
+        QString messageId;
         QStringList from;
         QStringList cc;
         QString subject;
@@ -35,11 +37,13 @@ public:
         size_t size;
     };
 
-    explicit MailGetter(
-        const QString &mailServer, const QString &username, const QString &password, QObject *parent = nullptr);
+    explicit MailGetter(QObject *parent = nullptr);
     ~MailGetter();
-    QList<EMail> listBoxes();
+    void setProperties(const QString &mailServer, const QString &username, const QString &password);
+    QMap<QString, MailGetter::EMail> listBoxes();
     static size_t curlCallback(char *contents, size_t size, size_t nmemb, void *userdata);
+    QByteArray getMsgBody(const QString &msgNum);
+    QStringList getNormalFromUtf8Base64String(QString &stringToParse);
 
 signals:
 
@@ -51,8 +55,7 @@ private:
     struct Memory m_chunk;
 
     int getMsgCountInInbox(QStringList &messageIds);
-    const QString getMsgHeader(int msgNum);
+    const QString getMsgHeader(const QString &msgNum);
     QByteArray getResponseFromPop3(Pop3Commands command, QStringList arg = QStringList());
     QString getFormattedMatchFromString(const QString &regexp, const QString &string);
-    QStringList getNormalFromUtf8Base64String(QString &stringToParse);
 };

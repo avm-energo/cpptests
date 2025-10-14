@@ -4,11 +4,7 @@
 #include <QRegularExpression>
 #include <QtDebug>
 
-MailGetter::MailGetter(const QString &mailServer, const QString &username, const QString &password, QObject *parent)
-    : QObject { parent }
-    , m_userName(username)
-    , m_mailServer(mailServer)
-    , m_password(password)
+MailGetter::MailGetter(QObject *parent) : QObject { parent }
 {
     curl_global_init(CURL_GLOBAL_DEFAULT);
 }
@@ -16,6 +12,13 @@ MailGetter::MailGetter(const QString &mailServer, const QString &username, const
 MailGetter::~MailGetter()
 {
     curl_global_cleanup();
+}
+
+void MailGetter::setProperties(const QString &mailServer, const QString &username, const QString &password)
+{
+    m_userName = username;
+    m_mailServer = mailServer;
+    m_password = password;
 }
 
 size_t MailGetter::curlCallback(char *contents, size_t size, size_t nmemb, void *userdata)
@@ -35,6 +38,19 @@ size_t MailGetter::curlCallback(char *contents, size_t size, size_t nmemb, void 
     return realsize;
 }
 
+QByteArray MailGetter::getMsgBody(const QString &msgNum)
+{
+    QByteArray ba = getResponseFromPop3(RETR, { msgNum }); // get the first string (header)
+    QString tmps = ba;
+    QStringList sl = tmps.split("\r\n\r\n");
+    if (sl.size() > 0)
+        sl.removeFirst();
+    tmps = sl.join("\r\n\r\n");
+    ba = tmps.toUtf8();
+    qDebug() << msgNum << " msg header: " << ba;
+    return ba;
+}
+
 int MailGetter::getMsgCountInInbox(QStringList &messageIds)
 {
     QByteArray ba = getResponseFromPop3(LIST); // MsgCount
@@ -51,9 +67,9 @@ int MailGetter::getMsgCountInInbox(QStringList &messageIds)
     return sl.size();
 }
 
-const QString MailGetter::getMsgHeader(int msgNum)
+const QString MailGetter::getMsgHeader(const QString &msgNum)
 {
-    QByteArray ba = getResponseFromPop3(TOP, { QString::number(msgNum), "1" }); // get the first string (header)
+    QByteArray ba = getResponseFromPop3(TOP, { msgNum, "1" }); // get the first string (header)
     qDebug() << msgNum << " msg header: " << ba;
     return ba;
 }
@@ -149,9 +165,20 @@ QStringList MailGetter::getNormalFromUtf8Base64String(QString &stringToParse)
                 tmps.remove(0, 2); // remove Base64 identifier
                 QByteArray ba = tmps.toUtf8();
                 tmps = QString::fromUtf8(QByteArray::fromBase64Encoding(ba).decoded);
-                outsl.append(tmps);
             }
-            stringToParse.remove(0, lastUtf8Position + 2); // without lastutf8 itself
+            stringToParse.remove(0, lastUtf8Position + 2);            // without lastutf8 itself
+            int firstaddressPosition = stringToParse.indexOf("<");    // first letter of address
+            if (firstaddressPosition != -1)
+            {
+                int lastAddressPosition = stringToParse.indexOf(">"); // last letter of address
+                if (lastAddressPosition != -1)
+                {
+                    tmps += " "
+                        + stringToParse.mid(firstaddressPosition, (lastAddressPosition - firstaddressPosition + 1));
+                    stringToParse.remove(0, lastAddressPosition + 1);
+                }
+            }
+            outsl.append(tmps);
             firstUtf8Position = stringToParse.indexOf("=?UTF-8?");
         }
     }
@@ -163,9 +190,9 @@ QStringList MailGetter::getNormalFromUtf8Base64String(QString &stringToParse)
     return outsl;
 }
 
-QList<MailGetter::EMail> MailGetter::listBoxes()
+QMap<QString, MailGetter::EMail> MailGetter::listBoxes()
 {
-    QList<MailGetter::EMail> list;
+    QMap<QString, MailGetter::EMail> list;
 
     QStringList ids;
     QString from, cc;
@@ -174,7 +201,7 @@ QList<MailGetter::EMail> MailGetter::listBoxes()
     for (const QString &id : ids)
     {
         MailGetter::EMail mail;
-        QString header = getMsgHeader(id.toInt());
+        QString header = getMsgHeader(id);
         QRegularExpression regexp("Received:.*[172.16.31.\\d+]");
         QRegularExpressionMatch match = regexp.match(header);
         if (match.hasMatch()) // it's not a spam
@@ -182,10 +209,12 @@ QList<MailGetter::EMail> MailGetter::listBoxes()
             from = getFormattedMatchFromString("From: ", header);
             cc = getFormattedMatchFromString("Cc: ", header);
             mail.subject = getFormattedMatchFromString("Subject: ", header);
+            mail.messageId = getFormattedMatchFromString("Message-Id: ", header);
             // parse from and cc to prevent utf-8 base-64 coding
             mail.from = getNormalFromUtf8Base64String(from);
             mail.cc = getNormalFromUtf8Base64String(cc);
-            list.append(mail);
+            mail.id = id;
+            list[mail.messageId] = mail;
         }
     }
     return list;
