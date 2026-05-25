@@ -1,8 +1,11 @@
 #include "mainwindow.h"
 
+#include "animatedpopup.h"
+
 #include <QLabel>
 #include <QPushButton>
 #include <QVBoxLayout>
+
 MainWindow::MainWindow(QWidget *parent) : QMainWindow { parent }
 {
     QWidget *w = new QWidget(this);
@@ -16,4 +19,12 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow { parent }
     setCentralWidget(w);
 }
 
-void MainWindow::showNotifiers() { }
+void MainWindow::showNotifiers()
+{
+    AnimatedPopup *popup = new AnimatedPopup(this); // 'this' is your parent widget
+
+    // Show multiple messages quickly
+    popup->showPopup("First message", 2000, 500);
+    popup->showPopup("Second message", 3000, 600);
+    popup->showPopup("Third message", 1500, 400);
+}

@@ -22,6 +22,5 @@ endif()
 
 add_executable(${CMAKE_PROJECT_NAME} main.cpp
     mainwindow.h mainwindow.cpp
-    notifymessage.h notifymessage.cpp
-    notifyframe.h notifyframe.cpp)
+    animatedpopup.h animatedpopup.cpp)
 target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE Qt6::Core Qt6::Widgets)
